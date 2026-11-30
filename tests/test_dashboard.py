@@ -1,0 +1,22 @@
+from pathlib import Path
+
+import pytest
+
+streamlit_testing = pytest.importorskip("streamlit.testing.v1")
+
+
+def test_dashboard_runs_and_analyzes_a_game(tiny_bundle_path, monkeypatch):
+    monkeypatch.setenv("BLUNDER_RADAR_MODEL", tiny_bundle_path)
+    path = Path(__file__).resolve().parents[1] / "src/blunder_radar/app/dashboard.py"
+    at = streamlit_testing.AppTest.from_file(str(path), default_timeout=60).run()
+    assert not at.exception
+    at.button[0].click().run()  # "Analyze game"
+    assert not at.exception
+    assert len(at.session_state["moves"]) == 20
+
+
+def test_dashboard_reports_missing_model(monkeypatch, tmp_path):
+    monkeypatch.setenv("BLUNDER_RADAR_MODEL", str(tmp_path / "nope.joblib"))
+    path = Path(__file__).resolve().parents[1] / "src/blunder_radar/app/dashboard.py"
+    at = streamlit_testing.AppTest.from_file(str(path), default_timeout=30).run()
+    assert any("Model not found" in e.value for e in at.error)
