@@ -1,0 +1,133 @@
+{
+  "sizes": {
+    "train": 209954,
+    "val": 45020,
+    "test": 45026
+  },
+  "games": {
+    "train": 3175,
+    "val": 689,
+    "test": 671
+  },
+  "base_rates": {
+    "train": 0.08678567686255084,
+    "val": 0.09180364282541092,
+    "test": 0.08630569004575134
+  },
+  "deployed": {
+    "without_eval": {
+      "algorithm": "lightgbm",
+      "params": {
+        "learning_rate": 0.053468155416899,
+        "num_leaves": 26,
+        "min_child_samples": 143,
+        "subsample": 0.7760609974958406,
+        "colsample_bytree": 0.5610191174223894,
+        "reg_lambda": 0.978033701665941
+      }
+    },
+    "with_eval": {
+      "algorithm": "lightgbm",
+      "params": {
+        "learning_rate": 0.033494758473134406,
+        "num_leaves": 112,
+        "min_child_samples": 128,
+        "subsample": 0.8832290311184181,
+        "colsample_bytree": 0.5102922471479012,
+        "reg_lambda": 8.706020878304859
+      }
+    }
+  },
+  "per_band": [
+    {
+      "band": "low",
+      "test_positions": 5504,
+      "test_blunders": 700,
+      "global_pr_auc": 0.24156319790227346,
+      "band_pr_auc": 0.22889948637133528,
+      "global_log_loss": 0.34629602054152175,
+      "band_log_loss": 0.35194077973164867
+    },
+    {
+      "band": "mid",
+      "test_positions": 23056,
+      "test_blunders": 2092,
+      "global_pr_auc": 0.18408301029903915,
+      "band_pr_auc": 0.1796524541546693,
+      "global_log_loss": 0.27557773662709373,
+      "band_log_loss": 0.27623424186802387
+    },
+    {
+      "band": "high",
+      "test_positions": 16466,
+      "test_blunders": 1094,
+      "global_pr_auc": 0.15022557249324098,
+      "band_pr_auc": 0.14241087971263525,
+      "global_log_loss": 0.2191912954155306,
+      "band_log_loss": 0.22244910294546866
+    }
+  ],
+  "top_features": [
+    {
+      "feature": "ply",
+      "mean_abs_shap": 0.2400937805313858
+    },
+    {
+      "feature": "mover_rating",
+      "mean_abs_shap": 0.23282190623332757
+    },
+    {
+      "feature": "opponent_rating",
+      "mean_abs_shap": 0.16933809978077913
+    },
+    {
+      "feature": "material_diff",
+      "mean_abs_shap": 0.1563341920113882
+    },
+    {
+      "feature": "total_piece_count",
+      "mean_abs_shap": 0.1372415794522768
+    },
+    {
+      "feature": "move_number",
+      "mean_abs_shap": 0.13522668447595954
+    },
+    {
+      "feature": "board_tension_total_attacked_value",
+      "mean_abs_shap": 0.12566927251217047
+    },
+    {
+      "feature": "mover_pawns",
+      "mean_abs_shap": 0.12252003640560269
+    },
+    {
+      "feature": "board_tension_piece_attacks",
+      "mean_abs_shap": 0.0936581329028919
+    },
+    {
+      "feature": "mover_mobility",
+      "mean_abs_shap": 0.08959937185585962
+    },
+    {
+      "feature": "clock_remaining_seconds",
+      "mean_abs_shap": 0.0821330302327641
+    },
+    {
+      "feature": "mover_king_zone_attacks",
+      "mean_abs_shap": 0.07636901074225805
+    },
+    {
+      "feature": "mover_queens",
+      "mean_abs_shap": 0.07467743928797227
+    },
+    {
+      "feature": "opp_pawns",
+      "mean_abs_shap": 0.07440600650499837
+    },
+    {
+      "feature": "can_give_check",
+      "mean_abs_shap": 0.06890760558225638
+    }
+  ],
+  "runtime_seconds": 225.8
+}
