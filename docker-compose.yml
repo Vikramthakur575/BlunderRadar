@@ -1,0 +1,80 @@
+# One-command stack:  docker compose up --build
+# Demo replay (no internet needed):  docker compose --profile demo up --build
+# Live Lichess TV feed:              docker compose --profile live up --build
+services:
+  kafka:
+    image: apache/kafka:3.7.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports:
+      - "9092:9092"
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.1.1
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --default-artifact-root /mlflow/artifacts
+    volumes:
+      - mlflow-data:/mlflow
+    ports:
+      - "5000:5000"
+
+  api:
+    build: .
+    command: blunder-radar serve api --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+
+  dashboard:
+    build: .
+    command: blunder-radar serve dashboard --port 8501
+    environment:
+      BLUNDER_RADAR_DB: /app/data/live_game_scores.db
+    volumes:
+      - live-data:/app/data
+    ports:
+      - "8501:8501"
+
+  consumer:
+    build: .
+    command: >
+      blunder-radar stream consumer --bootstrap kafka:9092
+      --db /app/data/live_game_scores.db
+    volumes:
+      - live-data:/app/data
+    depends_on:
+      - kafka
+    restart: on-failure
+
+  replay-producer:
+    build: .
+    profiles: ["demo"]
+    command: >
+      blunder-radar stream replay --pgn data/sample/demo_game.pgn
+      --bus kafka --bootstrap kafka:9092
+    depends_on:
+      - kafka
+    restart: on-failure
+
+  lichess-producer:
+    build: .
+    profiles: ["live"]
+    command: blunder-radar stream producer --bootstrap kafka:9092
+    depends_on:
+      - kafka
+    restart: on-failure
+
+volumes:
+  mlflow-data:
+  live-data:

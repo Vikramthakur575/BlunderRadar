@@ -1,0 +1,10 @@
+# Render blueprint for the scoring API (Docker). Dashboard: see docs/DEPLOY.md.
+services:
+  - type: web
+    name: blunderradar-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: BLUNDER_RADAR_MODEL
+        value: /app/models/best_model.joblib
