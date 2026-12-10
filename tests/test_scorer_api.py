@@ -87,6 +87,11 @@ def test_score_pgn_rejects_empty(scorer):
 
 
 def test_api_health_and_model_info(client):
+    root = client.get("/")
+    assert root.status_code == 200
+    assert root.json()["status"] == "ok"
+    assert root.json()["model_loaded"] is True
+    assert root.json()["docs"] == "/docs"
     assert client.get("/health").json()["model_loaded"] is True
     info = client.get("/model-info").json()
     assert info["algorithm"] == "xgboost" and info["n_features"] > 50

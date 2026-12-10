@@ -80,6 +80,23 @@ def create_app(model_path: str | Path | None = None) -> FastAPI:
             raise HTTPException(503, detail=f"Model not loaded: {app.state.load_error}")
         return app.state.scorer
 
+    @app.get("/")
+    def root() -> dict[str, Any]:
+        return {
+            "name": "BlunderRadar API",
+            "version": "1.0.0",
+            "status": "ok" if app.state.scorer is not None else "degraded",
+            "model_loaded": app.state.scorer is not None,
+            "docs": "/docs",
+            "health": "/health",
+            "endpoints": {
+                "health": "GET /health",
+                "model_info": "GET /model-info",
+                "score": "POST /score",
+                "score_pgn": "POST /score-pgn",
+            },
+        }
+
     @app.get("/health")
     def health() -> dict[str, Any]:
         return {
