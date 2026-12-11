@@ -10,6 +10,7 @@ from blunder_radar.data.eval_utils import (
     centipawns_to_win_prob,
     convert_to_mover_perspective,
     extract_clock_seconds,
+    extract_eval_cp,
     get_rating_band,
     parse_eval_str,
 )
@@ -147,6 +148,17 @@ def test_extract_clock_seconds():
     # No clock
     node_none = DummyNode(comment="Just a comment")
     assert extract_clock_seconds(node_none) is None
+
+
+def test_extract_from_python_chess_2x_comments_list():
+    class Node2x:
+        def __init__(self, comments):
+            self.comments = comments
+
+    node = Node2x(["Good move", "[%clk 0:04:10] [%eval 0.35]"])
+    assert extract_clock_seconds(node) == 250.0
+    assert extract_eval_cp(node) == 35.0
+    assert extract_eval_cp(Node2x([])) is None
 
 
 def test_get_rating_band():

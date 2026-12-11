@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 import chess
+import chess.pgn
 import chess.svg
 import pandas as pd
 import plotly.graph_objects as go
@@ -62,7 +63,8 @@ def board_svg(fen: str, hot: dict[str, float], played_uci: str | None = None, si
     arrows = []
     if played_uci:
         move = chess.Move.from_uci(played_uci)
-        arrows.append(chess.svg.Arrow(move.from_square, move.to_square, color="#2f5d50d9"))
+        arrow_cls = getattr(chess.svg, "Arrow", None) or chess.pgn.Arrow
+        arrows.append(arrow_cls(move.from_square, move.to_square, color="#2f5d50d9"))
     return chess.svg.board(
         board, fill=fill, arrows=arrows, size=size, coordinates=True, colors=BOARD_COLORS
     )

@@ -34,6 +34,17 @@ def parse_eval_str(eval_str: str, mate_score_cp: float = 10000.0) -> float | Non
         return None
 
 
+def _node_comment_text(node: chess.pgn.GameNode) -> str:
+    """Return node comments as a single string across python-chess 1.x (.comment) and 2.x (.comments)."""
+    comment = getattr(node, "comment", None)
+    if comment:
+        return str(comment)
+    comments = getattr(node, "comments", None)
+    if comments:
+        return " ".join(str(c) for c in comments if c)
+    return ""
+
+
 def extract_eval_cp(node: chess.pgn.GameNode, mate_score_cp: float = 10000.0) -> float | None:
     """
     Extract engine evaluation in centipawns from White's perspective.
@@ -55,7 +66,7 @@ def extract_eval_cp(node: chess.pgn.GameNode, mate_score_cp: float = 10000.0) ->
         pass
 
     # 2. Try parsing comment
-    comment = node.comment
+    comment = _node_comment_text(node)
     if comment:
         match = EVAL_PATTERN.search(comment)
         if match:
@@ -77,7 +88,7 @@ def extract_clock_seconds(node: chess.pgn.GameNode) -> float | None:
         pass
 
     # 2. Try comment regex
-    comment = node.comment
+    comment = _node_comment_text(node)
     if comment:
         match = CLOCK_PATTERN.search(comment)
         if match:

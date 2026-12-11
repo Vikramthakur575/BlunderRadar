@@ -20,3 +20,16 @@ def test_dashboard_reports_missing_model(monkeypatch, tmp_path):
     path = Path(__file__).resolve().parents[1] / "src/blunder_radar/app/dashboard.py"
     at = streamlit_testing.AppTest.from_file(str(path), default_timeout=30).run()
     assert any("Model not found" in e.value for e in at.error)
+
+
+def test_board_svg_supports_pgn_arrow_fallback(monkeypatch):
+    import chess.pgn
+    import chess.svg
+
+    from blunder_radar.app.dashboard import board_svg
+
+    arrow_cls = chess.svg.Arrow
+    monkeypatch.delattr(chess.svg, "Arrow")
+    monkeypatch.setattr(chess.pgn, "Arrow", arrow_cls, raising=False)
+    svg = board_svg(chess.STARTING_FEN, {"e4": 0.5}, played_uci="e2e4")
+    assert "<svg" in svg
