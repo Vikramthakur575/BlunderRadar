@@ -39,6 +39,25 @@ from blunder_radar.modeling.bundle import ModelBundle
 DEFAULT_MODEL_PATH = "models/best_model.joblib"
 DEFAULT_EVAL_MODEL_PATH = "models/best_model_with_eval.joblib"
 DEFAULT_CLOCK_SECONDS = 300.0
+_PIECE_VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
+
+
+def _material_balance(board: chess.Board, color: chess.Color) -> int:
+    total = 0
+    for pt, val in _PIECE_VALUES.items():
+        total += val * (len(board.pieces(pt, color)) - len(board.pieces(pt, not color)))
+    return total
+
+
+def _worst_reply_material(board_after: chess.Board, bot_color: chess.Color) -> int:
+    """Material balance after the opponent's best immediate capture (1-ply safety check)."""
+    worst = _material_balance(board_after, bot_color)
+    for opp_move in board_after.legal_moves:
+        if board_after.is_capture(opp_move):
+            board_after.push(opp_move)
+            worst = min(worst, _material_balance(board_after, bot_color))
+            board_after.pop()
+    return worst
 
 
 def ply_from_board(board: chess.Board) -> int:
@@ -165,6 +184,89 @@ class BlunderScorer:
                 "calibration": bundle.meta.get("calibration"),
             },
         }
+
+    # ------------------------------------------------------------------ candidate moves
+    def score_move_pressures(
+        self,
+        fen: str,
+        mover_rating: float = 1500,
+        opponent_rating: float = 1500,
+        clock_seconds: float | None = None,
+        increment_seconds: float = 0.0,
+        limit: int = 15,
+    ) -> list[dict[str, Any]]:
+        """Rank legal moves by how much blunder pressure they put on the opponent next ply."""
+        board = validate_board(fen)
+        legal = list(board.legal_moves)
+        next_ply = ply_from_board(board) + 1
+
+        results: list[dict[str, Any]] = []
+        feat_rows: list[pd.DataFrame] = []
+        pending: list[dict[str, Any]] = []
+
+        for move in legal:
+            san = board.san(move)
+            is_cap = board.is_capture(move)
+            after = board.copy()
+            after.push(move)
+            entry = {
+                "san": san,
+                "uci": move.uci(),
+                "fen_after": after.fen(),
+                "is_check": after.is_check(),
+                "is_capture": is_cap,
+                "is_checkmate": after.is_checkmate(),
+                "worst_material": _worst_reply_material(after, board.turn),
+            }
+            if after.is_checkmate():
+                entry["opponent_blunder_prob"] = 1.0
+                entry["risk_band"] = "checkmate"
+                results.append(entry)
+            elif after.is_game_over():
+                entry["opponent_blunder_prob"] = 0.0
+                entry["risk_band"] = "draw"
+                results.append(entry)
+            else:
+                pending.append(entry)
+                feat_rows.append(
+                    self.build_features(
+                        after, opponent_rating, mover_rating,
+                        clock_seconds, increment_seconds, None, None, next_ply,
+                    )
+                )
+
+        if feat_rows:
+            probs = self.bundle.predict_proba(pd.concat(feat_rows, ignore_index=True))
+            for entry, prob in zip(pending, probs, strict=True):
+                p = float(prob)
+                entry["opponent_blunder_prob"] = round(p, 5)
+                entry["risk_band"] = self.bundle.risk_band(p)
+                results.append(entry)
+
+        results.sort(
+            key=lambda r: (r["is_checkmate"], r["opponent_blunder_prob"]),
+            reverse=True,
+        )
+        return results[:limit]
+
+    def pick_tricky_reply(
+        self,
+        fen: str,
+        mover_rating: float = 1500,
+        opponent_rating: float = 1500,
+        clock_seconds: float | None = None,
+        increment_seconds: float = 0.0,
+    ) -> dict[str, Any]:
+        """Pick a sound legal move that puts high blunder pressure on the opponent."""
+        candidates = self.score_move_pressures(
+            fen, mover_rating, opponent_rating, clock_seconds, increment_seconds, limit=100,
+        )
+        for c in candidates:
+            if c["is_checkmate"]:
+                return c
+        best_mat = max(c["worst_material"] for c in candidates)
+        sound = [c for c in candidates if c["worst_material"] >= best_mat - 1]
+        return (sound or candidates)[0]
 
     # ------------------------------------------------------------------ whole games
     def score_pgn(

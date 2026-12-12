@@ -119,3 +119,33 @@ def test_api_degrades_without_model(tmp_path):
     with TestClient(create_app(tmp_path / "missing.joblib")) as c:
         assert c.get("/health").json()["status"] == "degraded"
         assert c.post("/score", json={"fen": chess.STARTING_FEN}).status_code == 503
+
+
+def test_score_move_pressures_and_tricky_reply(scorer):
+    pressures = scorer.score_move_pressures(chess.STARTING_FEN, 1500, 1500, 120, 0, limit=5)
+    assert len(pressures) == 5
+    assert all(0 <= p["opponent_blunder_prob"] <= 1 for p in pressures)
+    reply = scorer.pick_tricky_reply(chess.STARTING_FEN, 1500, 1500, 120, 0)
+    assert chess.Move.from_uci(reply["uci"]) in chess.Board().legal_moves
+
+
+def test_api_fetch_games_endpoint(client, monkeypatch):
+    sample = [{
+        "platform": "chess.com",
+        "url": "https://www.chess.com/game/42",
+        "date": "2026-12-10",
+        "time_class": "blitz",
+        "time_control": "180",
+        "white": "hikaru",
+        "white_rating": 3200,
+        "black": "opp",
+        "black_rating": 3100,
+        "result": "1-0",
+        "pgn": PGN,
+        "has_evals": False,
+    }]
+    monkeypatch.setattr("blunder_radar.serving.api.fetch_user_games", lambda *a, **kw: sample)
+    r = client.get("/games/chess.com/hikaru?max_games=5")
+    assert r.status_code == 200
+    assert r.json()["n_games"] == 1
+    assert r.json()["games"][0]["white"] == "hikaru"

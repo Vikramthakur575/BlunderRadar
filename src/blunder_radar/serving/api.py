@@ -7,9 +7,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from blunder_radar.serving.game_fetch import GameFetchError, fetch_user_games
 from blunder_radar.serving.scorer import DEFAULT_MODEL_PATH, BlunderScorer
 
 
@@ -94,6 +95,7 @@ def create_app(model_path: str | Path | None = None) -> FastAPI:
                 "model_info": "GET /model-info",
                 "score": "POST /score",
                 "score_pgn": "POST /score-pgn",
+                "fetch_games": "GET /games/{platform}/{username}",
             },
         }
 
@@ -146,6 +148,19 @@ def create_app(model_path: str | Path | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, detail=str(exc)) from exc
         return {"n_moves": len(moves), "moves": moves}
+
+    @app.get("/games/{platform}/{username}")
+    def games_by_username(
+        platform: str,
+        username: str,
+        max_games: int = Query(10, ge=1, le=50),
+        time_class: str | None = Query(None, description="Filter: bullet, blitz, rapid, daily"),
+    ) -> dict[str, Any]:
+        try:
+            games = fetch_user_games(platform, username, max_games=max_games, time_class=time_class)
+        except GameFetchError as exc:
+            raise HTTPException(400, detail=str(exc)) from exc
+        return {"platform": platform.lower(), "username": username, "n_games": len(games), "games": games}
 
     return app
 
