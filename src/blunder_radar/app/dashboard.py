@@ -215,8 +215,23 @@ def timeline_figure(df: pd.DataFrame, selected_ply: int, thresholds: dict[str, f
 
 
 @st.cache_resource(show_spinner="Loading model...")
-def load_scorer(path: str) -> BlunderScorer:
+def load_scorer(path: str, _version: int = 2) -> BlunderScorer:
     return BlunderScorer.from_paths(path)
+
+
+def _get_fresh_scorer(model_path: str) -> BlunderScorer:
+    """Load the cached scorer, reloading the module if Streamlit hot-reloaded over an older cache."""
+    scorer = load_scorer(model_path)
+    if hasattr(scorer, "score_move_pressures") and hasattr(scorer, "pick_tricky_reply"):
+        return scorer
+    import importlib
+
+    import blunder_radar.serving.scorer as scorer_mod
+
+    importlib.reload(scorer_mod)
+    globals()["BlunderScorer"] = scorer_mod.BlunderScorer
+    load_scorer.clear()
+    return load_scorer(model_path)
 
 
 # ------------------------------------------------------------------ tabs
@@ -588,20 +603,21 @@ def tab_position(scorer: BlunderScorer) -> None:
 
     if not board.is_game_over() and scored:
         with st.expander("Candidate move radar (opponent blunder pressure after your move)"):
-            pressures = scorer.score_move_pressures(
-                board.fen(), mover_rating, opp_rating, clock, inc, limit=12,
-            )
-            pdf = pd.DataFrame([
-                {
-                    "Move": p["san"],
-                    "Check": "Yes" if p["is_check"] else "",
-                    "Capture": "Yes" if p["is_capture"] else "",
-                    "Opponent blunder risk": f"{p['opponent_blunder_prob'] * 100:.1f}%",
-                    "Band": p["risk_band"],
-                }
-                for p in pressures
-            ])
-            st.dataframe(pdf, hide_index=True, width="stretch")
+            if st.toggle("Scan legal moves in this position", key="pos_show_radar"):
+                pressures = scorer.score_move_pressures(
+                    board.fen(), mover_rating, opp_rating, clock, inc, limit=12,
+                )
+                pdf = pd.DataFrame([
+                    {
+                        "Move": p["san"],
+                        "Check": "Yes" if p["is_check"] else "",
+                        "Capture": "Yes" if p["is_capture"] else "",
+                        "Opponent blunder risk": f"{p['opponent_blunder_prob'] * 100:.1f}%",
+                        "Band": p["risk_band"],
+                    }
+                    for p in pressures
+                ])
+                st.dataframe(pdf, hide_index=True, width="stretch")
 
 
 def tab_live(scorer: BlunderScorer) -> None:
@@ -687,7 +703,7 @@ def main() -> None:
     if not Path(model_path).exists():
         st.error(f"Model not found at {model_path}. Run `blunder-radar model train` first.")
         st.stop()
-    scorer = load_scorer(model_path)
+    scorer = _get_fresh_scorer(model_path)
 
     t1, t2, t3, t4 = st.tabs(["Game review", "Position check", "Live", "Model"])
     with t1:
